@@ -91,6 +91,7 @@ func (kv *KVServer) Get(args GetArgs, reply *GetReply) error {
 	reply.Value = kv.store[args.Key]
 	reply.Err = OK
 	kv.getReplies[args.Xid] = *reply
+
 	return nil
 }
 
@@ -103,7 +104,25 @@ ack before replying.
 */
 func (kv *KVServer) Put(args PutAppendArgs, reply *PutAppendReply) error {
 	/* ADD YOUR CODE HERE */
-	panic("not implemented yet")
+	if kv.isDead() {
+		reply.Err = ErrNetwork
+		return nil
+	}
+
+	kv.mu.Lock()
+	defer kv.mu.Unlock()
+
+	if v, ok := kv.putReplies[args.Xid]; ok {
+		*reply = v
+		return nil
+	}
+
+	kv.store[args.Key] = args.Value
+	reply.Err = OK
+
+	kv.putReplies[args.Xid] = *reply
+
+	return nil
 }
 
 /* ========================================================================
