@@ -13,6 +13,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"math/rand"
 	"net/rpc"
 	"os"
 	"sync"
@@ -157,6 +158,7 @@ type Clerk struct {
 	/*
 	   ADD YOUR CODE HERE: cached RPC client, etc.
 	*/
+	client *rpc.Client
 }
 
 /*
@@ -167,6 +169,8 @@ primary address.
 func MakeClerk(primary string) *Clerk {
 	ck := &Clerk{primary: primary}
 	/* ADD YOUR CODE HERE */
+	ck.xid = rand.Uint64()
+
 	return ck
 }
 
