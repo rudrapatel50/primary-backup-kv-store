@@ -38,7 +38,7 @@ type KVServer struct {
 	   ADD YOUR CODE HERE: your key-value store, your dedup table,
 	   and any helper state you need.
 	*/
-	store map[string]string
+	store      map[string]string
 	getReplies map[Xid]GetReply
 	putReplies map[Xid]PutAppendReply
 }
@@ -59,7 +59,7 @@ func MakeKVServer(me, backup string) *KVServer {
 	     ... initialise maps ...
 	     return kv
 	*/
-	kv := &KVServer{me:me, backup:backup}
+	kv := &KVServer{me: me, backup: backup}
 	kv.store = make(map[string]string)
 	kv.getReplies = make(map[Xid]GetReply)
 	kv.putReplies = make(map[Xid]PutAppendReply)
@@ -75,7 +75,23 @@ same reply as the first call.
 */
 func (kv *KVServer) Get(args GetArgs, reply *GetReply) error {
 	/* ADD YOUR CODE HERE */
-	panic("not implemented yet")
+	if kv.isDead() {
+		reply.Err = ErrNetwork
+		return nil
+	}
+
+	kv.mu.Lock()
+	defer kv.mu.Unlock()
+
+	if v, ok := kv.getReplies[args.Xid]; ok {
+		*reply = v
+		return nil
+	}
+
+	reply.Value = kv.store[args.Key]
+	reply.Err = OK
+	kv.getReplies[args.Xid] = *reply
+	return nil
 }
 
 /*
