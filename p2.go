@@ -18,6 +18,7 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 /* ========================================================================
@@ -190,7 +191,41 @@ Keeps retrying through RPC timeouts until it gets a reply.
 */
 func (ck *Clerk) Get(key string) string {
 	/* ADD YOUR CODE HERE */
-	panic("not implemented yet")
+	xid := ck.nextXid()
+	args := GetArgs{Key: key, Xid: xid}
+
+	for {
+		ck.mu.Lock()
+		if ck.client == nil {
+			c, err := rpc.Dial("tcp", ck.primary)
+
+			if err != nil {
+				ck.mu.Unlock()
+				time.Sleep(10 * time.Millisecond)
+				continue
+			}
+			ck.client = c
+		}
+		client := ck.client
+		ck.mu.Unlock()
+
+		reply := GetReply{}
+		err := client.Call("KVServer.Get", args, &reply)
+
+		if err == nil && reply.Err != ErrNetwork {
+			return reply.Value
+		}
+
+		if err != nil {
+			ck.mu.Lock()
+			if ck.client == client {
+				ck.client.Close()
+				ck.client = nil
+			}
+			ck.mu.Unlock()
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 /*
@@ -199,7 +234,41 @@ Put overwrites the value for key.  Keeps retrying (see Get).
 */
 func (ck *Clerk) Put(key, value string) {
 	/* ADD YOUR CODE HERE */
-	panic("not implemented yet")
+	xid := ck.nextXid()
+	args := PutAppendArgs{Key: key, Value: value, Op: OpPut, Xid: xid}
+
+	for {
+		ck.mu.Lock()
+		if ck.client == nil {
+			c, err := rpc.Dial("tcp", ck.primary)
+
+			if err != nil {
+				ck.mu.Unlock()
+				time.Sleep(10 * time.Millisecond)
+				continue
+			}
+			ck.client = c
+		}
+		client := ck.client
+		ck.mu.Unlock()
+
+		reply := PutAppendReply{}
+		err := client.Call("KVServer.Put", args, &reply)
+
+		if err == nil && reply.Err != ErrNetwork {
+			return
+		}
+
+		if err != nil {
+			ck.mu.Lock()
+			if ck.client == client {
+				ck.client.Close()
+				ck.client = nil
+			}
+			ck.mu.Unlock()
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 /* ========================================================================
