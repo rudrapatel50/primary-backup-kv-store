@@ -43,6 +43,7 @@ type KVServer struct {
 	store      map[string]string
 	getReplies map[Xid]GetReply
 	putReplies map[Xid]PutAppendReply
+	fwdReplies map[Xid]ForwardReply
 }
 
 /*
@@ -65,6 +66,7 @@ func MakeKVServer(me, backup string) *KVServer {
 	kv.store = make(map[string]string)
 	kv.getReplies = make(map[Xid]GetReply)
 	kv.putReplies = make(map[Xid]PutAppendReply)
+	kv.fwdReplies = make(map[Xid]ForwardReply)
 
 	return kv
 }
@@ -139,7 +141,24 @@ at-most-once) and returns OK.
 */
 func (kv *KVServer) ForwardOp(args ForwardArgs, reply *ForwardReply) error {
 	/* ADD YOUR CODE HERE */
-	panic("not implemented yet")
+	if kv.isDead() {
+		reply.Err = ErrNetwork
+		return nil
+	}
+
+	kv.mu.Lock()
+	defer kv.mu.Unlock()
+
+	if v, ok := kv.fwdReplies[args.Xid]; ok {
+		*reply = v
+		return nil
+	}
+
+	kv.store[args.Key] = args.Value
+	reply.Err = OK
+	kv.fwdReplies[args.Xid] = *reply
+
+	return nil
 }
 
 /* ========================================================================
