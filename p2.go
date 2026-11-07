@@ -40,10 +40,11 @@ type KVServer struct {
 	   ADD YOUR CODE HERE: your key-value store, your dedup table,
 	   and any helper state you need.
 	*/
-	store      map[string]string
-	getReplies map[Xid]GetReply
-	putReplies map[Xid]PutAppendReply
-	fwdReplies map[Xid]ForwardReply
+	store        map[string]string
+	getReplies   map[Xid]GetReply
+	putReplies   map[Xid]PutAppendReply
+	fwdReplies   map[Xid]ForwardReply
+	backupClient *rpc.Client
 }
 
 /*
@@ -122,8 +123,40 @@ func (kv *KVServer) Put(args PutAppendArgs, reply *PutAppendReply) error {
 	}
 
 	kv.store[args.Key] = args.Value
-	reply.Err = OK
 
+	if kv.backup != "" {
+		fargs := ForwardArgs{Key: args.Key, Value: args.Value, Op: args.Op, Xid: args.Xid}
+
+		for {
+			if kv.isDead() {
+				reply.Err = ErrNetwork
+				return nil
+			}
+
+			if kv.backupClient == nil {
+				c, err := rpc.Dial("tcp", kv.backup)
+				if err != nil {
+					time.Sleep(10 * time.Millisecond)
+					continue
+				}
+				kv.backupClient = c
+			}
+			freply := ForwardReply{}
+			err := kv.backupClient.Call("KVServer.ForwardOp", fargs, &freply)
+
+			if err == nil && freply.Err == OK {
+				break
+			}
+
+			if err != nil {
+				kv.backupClient.Close()
+				kv.backupClient = nil
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
+	reply.Err = OK
 	kv.putReplies[args.Xid] = *reply
 
 	return nil
