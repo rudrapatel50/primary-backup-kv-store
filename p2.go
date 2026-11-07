@@ -14,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"math/rand"
+	"net"
 	"net/rpc"
 	"os"
 	"sync"
@@ -389,5 +390,9 @@ func serveForever(addr string) {
 	/*
 	   ADD YOUR CODE HERE: net.Listen on tcp addr, loop over rpc.Accept.
 	*/
-	panic("not implemented yet")
+	lis, err := net.Listen("tcp", addr)
+	if err != nil {
+		die("listen " + addr + ": " + err.Error())
+	}
+	rpc.Accept(lis)
 }
